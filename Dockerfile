@@ -10,7 +10,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -q -DskipTests package \
     && java -Djarmode=tools -jar target/flashguard-inventory.jar extract --layers --launcher --destination extracted
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:24-jre-noble
 # curl is used only by the HEALTHCHECK below.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
