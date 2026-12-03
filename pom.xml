@@ -33,7 +33,7 @@
         <redisson.version>3.52.0</redisson.version>
         <!-- 1.21.4 negotiates a Docker Engine API version that Docker Engine 29+ accepts. -->
         <testcontainers.version>1.21.4</testcontainers.version>
-        <jacoco.version>0.8.15</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <!-- Merged unit + integration line coverage required by `verify`. -->
         <coverage.line.minimum>0.85</coverage.line.minimum>
 
