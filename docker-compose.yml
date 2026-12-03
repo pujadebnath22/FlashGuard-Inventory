@@ -1,0 +1,103 @@
+# FlashGuard Inventory local stack.
+#   docker compose up -d --build                         app + MySQL + Redis
+#   docker compose --profile observability up -d         + Prometheus + Grafana
+#   docker compose --profile loadtest run --rm k6        run the k6 flash-sale scenario
+# All published ports bind to 127.0.0.1 only. Required variables come from .env (see .env.example).
+name: flashguard
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?set MYSQL_DATABASE in .env}
+      MYSQL_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      # $$ defers expansion to the container; MYSQL_PWD keeps the password off the command line.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u \"$$MYSQL_USER\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  cache:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: flashguard-inventory:local
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?sslMode=DISABLED&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      FLASHGUARD_REDIS_ADDRESS: redis://cache:6379
+      FLASHGUARD_PURCHASE_MAX_QUANTITY_PER_ORDER: ${FLASHGUARD_PURCHASE_MAX_QUANTITY_PER_ORDER:-5}
+      FLASHGUARD_LOCK_REDIS_FAILURE_MODE: ${FLASHGUARD_LOCK_REDIS_FAILURE_MODE:-PROCEED}
+      FLASHGUARD_HTTP_MAX_REQUEST_BODY_SIZE: ${FLASHGUARD_HTTP_MAX_REQUEST_BODY_SIZE:-16KB}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      # Management port (health, info, prometheus); localhost only, never expose it publicly.
+      - "127.0.0.1:${MANAGEMENT_PORT:-8081}:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.15.0
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - app
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+  k6:
+    profiles: ["loadtest"]
+    image: grafana/k6:2.4.0
+    command: ["run", "/scripts/flash-sale.js"]
+    environment:
+      BASE_URL: http://app:8080
+      STOCK: ${K6_STOCK:-100}
+      BUYERS: ${K6_BUYERS:-400}
+      MAX_ATTEMPTS: ${K6_MAX_ATTEMPTS:-5}
+    volumes:
+      - ./load-tests/k6:/scripts:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  db-data:

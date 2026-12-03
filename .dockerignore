@@ -1,0 +1,4 @@
+# Allow-list: only what the image build needs enters the build context.
+*
+!pom.xml
+!src/

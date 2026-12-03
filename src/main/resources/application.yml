@@ -1,0 +1,92 @@
+# FlashGuard Inventory configuration.
+# Database connection: set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and
+# SPRING_DATASOURCE_PASSWORD. There are deliberately no defaults; without them startup stops with
+# Spring Boot's "Failed to configure a DataSource" report.
+spring:
+  application:
+    name: flashguard-inventory
+  datasource:
+    hikari:
+      pool-name: flashguard-db
+      maximum-pool-size: 10
+      connection-timeout: 10000   # milliseconds (Hikari binds this as a plain long)
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema; Hibernate only checks the mapping.
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    deserialization:
+      # Read every body to its end and reject anything after the JSON value. Besides rejecting
+      # ambiguous bodies such as `{...} {...}`, this makes the request-body size limit apply to the
+      # whole (also chunked) body rather than only to the part before the closing brace.
+      fail-on-trailing-tokens: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+
+management:
+  # Actuator runs on its own port, so the public API port serves no management endpoints at all.
+  # Never route this port through a public load balancer; expose it only to probes and Prometheus.
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-components: always
+      show-details: never
+  health:
+    group:
+      # Redis is excluded on purpose: purchases stay correct without it (see docs/ARCHITECTURE.md).
+      readiness:
+        include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        flashguard.lock.acquire: true
+        flashguard.lock.held: true
+
+logging:
+  level:
+    com.flashguard: INFO
+
+# Application settings. Every value can be overridden with an environment variable, for example
+# FLASHGUARD_REDIS_ADDRESS or FLASHGUARD_PURCHASE_MAX_QUANTITY_PER_ORDER.
+flashguard:
+  http:
+    max-request-body-size: 16KB   # larger bodies get 413; add rate limiting at the gateway as well
+  purchase:
+    max-quantity-per-order: 5
+    max-attempts: 4
+    backoff-initial: 10ms
+    backoff-max: 100ms
+  lock:
+    enabled: true
+    wait-time: 1500ms
+    lease-time: 10s
+    redis-failure-mode: PROCEED
+    retry-after: 1s
+  redis:
+    address: redis://localhost:6379
+    database: 0
+    timeout: 1s
+    connect-timeout: 2s
+    retry-attempts: 1
+    retry-interval: 200ms
+    connection-pool-size: 32
+    connection-minimum-idle-size: 4

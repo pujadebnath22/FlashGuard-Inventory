@@ -1,0 +1,16 @@
+# Vulnerabilities accepted after review, with a reason and an expiry date. When an entry expires, the
+# CI scan fails again and the decision must be revisited. Never add an entry without a statement.
+vulnerabilities:
+  - id: CVE-2026-47884
+    statement: >-
+      spring-webmvc 6.2.19: SSRF/RCE through XsltView rendering for "/**" view mappings. FlashGuard
+      exposes only @RestController JSON endpoints and renders no views, so XsltView is unreachable.
+      Fixed only in Spring Framework 7.0.9; the OSS 6.2 line is end-of-life. Resolve by migrating to
+      Spring Boot 4.x.
+    expired_at: 2027-03-31
+  - id: CVE-2026-47890
+    statement: >-
+      spring-webmvc 6.2.19: stream corruption with Server-Sent Events and view fragments. FlashGuard
+      uses neither SSE nor view fragments. Fixed only in Spring Framework 7.0.9; resolve by migrating
+      to Spring Boot 4.x.
+    expired_at: 2027-03-31

@@ -1,0 +1,38 @@
+# Build output
+target/
+
+# Local configuration and secrets (only .env.example is committed)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+*.crt
+*.cer
+application-local.yml
+
+# IDEs and OS files
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+.factorypath
+.DS_Store
+Thumbs.db
+
+# Logs and crash files
+*.log
+hs_err_pid*
+
+# Load-test output
+load-tests/results/
+
+# Local release-audit evidence (raw logs and scan reports; summarised in FINAL_RELEASE_AUDIT.md)
+.release-evidence/
