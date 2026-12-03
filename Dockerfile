@@ -2,7 +2,7 @@
 # Multi-stage build: compile and package with Maven, then run the layered jar on a JRE-only image
 # as an unprivileged user. Tests are not run here; CI runs them (./mvnw verify) before building.
 
-FROM maven:3.9.11-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 COPY pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -q dependency:go-offline
